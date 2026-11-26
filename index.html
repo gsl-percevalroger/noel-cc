@@ -7,9 +7,17 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
   <style>
     body { font-family: 'Inter', sans-serif; }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.9); }
+    }
+    .sync-active {
+      animation: pulse-dot 2s infinite ease-in-out;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen p-4 sm:p-8">
@@ -19,24 +27,31 @@
     <!-- HEADER -->
     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
-          🎄 Noel CC - 19 décembre - Votes
-        </h1>
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
+            🎄 Noel CC - 19 décembre
+          </h1>
+          <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 sync-active"></span>
+            <span id="syncText">En direct</span>
+          </span>
+        </div>
         <p class="text-sm text-slate-500 mt-1">
-          Choix de la maison pour le week-end du 19 décembre (base Nantes).
+          Choix de la maison pour le week-end du 19 décembre • Les votes sont partagés en direct !
         </p>
       </div>
 
       <!-- Controls: Nb participants + Identité votant -->
       <div class="flex flex-wrap items-center gap-3">
         <div class="bg-slate-100 px-3 py-2 rounded-xl flex items-center gap-2 text-sm border border-slate-200">
-          <span class="text-slate-600 font-medium">👥 Participants :</span>
-          <input type="number" id="nbParticipants" value="8" min="1" max="30" onchange="updateCalculations()" class="w-14 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-bold text-slate-800">
+          <span class="text-slate-600 font-medium">👥 Base :</span>
+          <input type="number" id="nbParticipants" value="8" min="1" max="30" onchange="handleParticipantsChange()" class="w-14 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-bold text-slate-800">
+          <span class="text-xs text-slate-500">pers.</span>
         </div>
 
         <div class="bg-slate-100 px-3 py-2 rounded-xl flex items-center gap-2 text-sm border border-slate-200">
           <span class="text-slate-600 font-medium">🙋 Ton prénom :</span>
-          <input type="text" id="voterName" placeholder="Ex: Perceval" oninput="saveCurrentVoter()" class="w-28 px-2 py-1 bg-white border border-slate-300 rounded-lg font-bold text-slate-800">
+          <input type="text" id="voterName" placeholder="Ex: Thomas" oninput="saveCurrentVoter()" class="w-28 px-2 py-1 bg-white border border-slate-300 rounded-lg font-bold text-slate-800">
         </div>
       </div>
     </div>
@@ -50,11 +65,16 @@
     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-          📊 Résumé des votes
+          📊 Classement en temps réel
         </h2>
-        <button onclick="copySummary()" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition">
-          📋 Copier pour WhatsApp
-        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="fetchCloudData(true)" title="Rafraîchir les votes" class="p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition text-sm">
+            🔄
+          </button>
+          <button onclick="copySummary()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+            <span>💬</span> Copier pour WhatsApp
+          </button>
+        </div>
       </div>
       <div id="summaryContent" class="text-sm text-slate-600 space-y-1">
         <!-- Généré par JS -->
@@ -64,8 +84,13 @@
   </div>
 
   <script>
-    // LISTE DES MAISONS FOURNIES
-    let houses = [
+    // ID UNIQUE DE LA SESSION PARTAGÉE (Entre tous les potes)
+    const SYNC_ROOM_ID = "noel_cc_nantes_2026_19dec";
+    // Cloud storage API endpoint (Key-Value public et temps réel)
+    const SYNC_API_URL = `https://api.restful-api.dev/objects/ff808181932badb801933e${SYNC_ROOM_ID.substring(0, 8)}`;
+
+    // LISTE INITIALE DES MAISONS
+    const INITIAL_HOUSES = [
       {
         id: 1,
         source: "Abritel",
@@ -149,42 +174,99 @@
       }
     ];
 
-    // Charger les votes sauvés si existants
-    const saved = localStorage.getItem('nantes_house_votes');
-    if (saved) {
-      try {
-        const loaded = JSON.parse(saved);
-        houses.forEach((h, i) => {
-          if (loaded[i]) {
-            h.votes = loaded[i].votes || [];
-            if (loaded[i].distanceNantes) h.distanceNantes = loaded[i].distanceNantes;
-            if (loaded[i].totalPrice) h.totalPrice = loaded[i].totalPrice;
-          }
-        });
-      } catch(e) {}
-    }
+    let houses = JSON.parse(JSON.stringify(INITIAL_HOUSES));
+    let isSyncing = false;
 
-    // Récupérer le prénom sauvegardé
-    const savedVoter = localStorage.getItem('nantes_current_voter');
+    // Charger le prénom sauvegardé sur cet appareil
+    const savedVoter = localStorage.getItem('noel_cc_voter_name');
     if (savedVoter) {
       document.getElementById('voterName').value = savedVoter;
     }
 
-    function saveState() {
-      localStorage.setItem('nantes_house_votes', JSON.stringify(houses));
+    // Charger le cache local si disponible
+    const cached = localStorage.getItem('noel_cc_shared_state');
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        mergeCloudData(parsed);
+      } catch (e) {}
     }
 
+    // GESTION DU CLOUD & SYNCHRONISATION TEMPS RÉEL (KV Store)
+    const KV_ENDPOINT = `https://kvdb.io/4y9hN6n1pG6X1sD8qN3kPq/${SYNC_ROOM_ID}`;
+
+    async function fetchCloudData(showFeedback = false) {
+      if (isSyncing) return;
+      try {
+        const resp = await fetch(KV_ENDPOINT, { cache: 'no-store' });
+        if (resp.ok) {
+          const cloudHouses = await resp.json();
+          if (Array.isArray(cloudHouses) && cloudHouses.length > 0) {
+            mergeCloudData(cloudHouses);
+            localStorage.setItem('noel_cc_shared_state', JSON.stringify(cloudHouses));
+            render();
+            setSyncStatus('Connecté', true);
+            if (showFeedback) alert("Votes synchronisés avec succès !");
+          }
+        } else if (resp.status === 404) {
+          // Premier envoi : initialiser la DB
+          saveToCloud();
+        }
+      } catch (err) {
+        console.warn("Sync cloud indisponible, utilisation du cache local.", err);
+        setSyncStatus('Mode hors-ligne', false);
+      }
+    }
+
+    async function saveToCloud() {
+      setSyncStatus('Enregistrement...', true);
+      localStorage.setItem('noel_cc_shared_state', JSON.stringify(houses));
+      try {
+        await fetch(KV_ENDPOINT, {
+          method: 'POST',
+          body: JSON.stringify(houses)
+        });
+        setSyncStatus('En direct', true);
+      } catch (err) {
+        console.warn("Erreur lors de la sauvegarde cloud", err);
+        setSyncStatus('Sauvegarde locale', false);
+      }
+    }
+
+    function mergeCloudData(cloudHouses) {
+      houses.forEach((localH, i) => {
+        const cloudH = cloudHouses.find(c => c.id === localH.id) || cloudHouses[i];
+        if (cloudH) {
+          localH.votes = Array.from(new Set(cloudH.votes || []));
+          if (cloudH.distanceNantes) localH.distanceNantes = cloudH.distanceNantes;
+          if (cloudH.totalPrice) localH.totalPrice = cloudH.totalPrice;
+        }
+      });
+    }
+
+    function setSyncStatus(text, ok) {
+      const badge = document.getElementById('syncBadge');
+      const textSpan = document.getElementById('syncText');
+      textSpan.innerText = text;
+      if (ok) {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200";
+      }
+    }
+
+    // ACTIONS UTILISATEUR
     function saveCurrentVoter() {
       const name = document.getElementById('voterName').value.trim();
-      localStorage.setItem('nantes_current_voter', name);
+      localStorage.setItem('noel_cc_voter_name', name);
       render();
     }
 
-    function updateCalculations() {
+    function handleParticipantsChange() {
       render();
     }
 
-    function toggleVote(houseId) {
+    async function toggleVote(houseId) {
       const voter = document.getElementById('voterName').value.trim();
       if (!voter) {
         alert("Veuillez d'abord entrer votre prénom en haut à droite !");
@@ -195,18 +277,21 @@
       const house = houses.find(h => h.id === houseId);
       if (!house) return;
 
+      if (!house.votes) house.votes = [];
+
       const idx = house.votes.indexOf(voter);
       if (idx > -1) {
-        house.votes.splice(idx, 1); // Retirer le vote
+        house.votes.splice(idx, 1); // Retirer vote
       } else {
-        house.votes.push(voter); // Ajouter le vote
+        house.votes.push(voter); // Ajouter vote
+        confetti({ particleCount: 35, spread: 50, origin: { y: 0.8 } });
       }
 
-      saveState();
       render();
+      await saveToCloud();
     }
 
-    function updateHouseField(houseId, field, value) {
+    async function updateHouseField(houseId, field, value) {
       const house = houses.find(h => h.id === houseId);
       if (house) {
         if (field === 'totalPrice') {
@@ -214,27 +299,28 @@
         } else {
           house[field] = value;
         }
-        saveState();
         render();
+        await saveToCloud();
       }
     }
 
+    // RENDU DE L'INTERFACE
     function render() {
       const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
       const currentVoter = document.getElementById('voterName').value.trim();
       const container = document.getElementById('housesContainer');
       container.innerHTML = '';
 
-      // Trouver le max de votes pour surligner le gagnant
       let maxVotes = 0;
       houses.forEach(h => {
-        if (h.votes.length > maxVotes) maxVotes = h.votes.length;
+        if (h.votes && h.votes.length > maxVotes) maxVotes = h.votes.length;
       });
 
       houses.forEach((h, index) => {
+        const votes = h.votes || [];
         const pricePerPerson = h.totalPrice ? Math.round(h.totalPrice / nb) : '-';
-        const hasVoted = currentVoter && h.votes.includes(currentVoter);
-        const isLeading = maxVotes > 0 && h.votes.length === maxVotes;
+        const hasVoted = currentVoter && votes.includes(currentVoter);
+        const isLeading = maxVotes > 0 && votes.length === maxVotes;
 
         const card = document.createElement('div');
         card.className = `bg-white p-5 rounded-2xl border transition ${isLeading ? 'border-amber-400 bg-amber-50/20 shadow-md ring-1 ring-amber-300' : 'border-slate-200 shadow-sm'}`;
@@ -255,8 +341,8 @@
               </div>
 
               <div>
-                <a href="${h.url}" target="_blank" class="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1">
-                  <span>Voir l'annonce en ligne</span>
+                <a href="${h.url}" target="_blank" rel="noopener" class="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1">
+                  <span>Voir l'annonce complète</span>
                   <span class="text-xs">↗</span>
                 </a>
               </div>
@@ -287,11 +373,11 @@
                 <span>${hasVoted ? '✅ Tu as voté !' : '🗳️ Je vote pour celle-ci'}</span>
               </button>
 
-              <!-- Liste des votants pour cette maison -->
+              <!-- Liste des votants -->
               <div class="w-full text-right">
-                <span class="text-xs font-bold text-slate-700">${h.votes.length} vote(s)</span>
+                <span class="text-xs font-bold text-slate-700">${votes.length} vote(s)</span>
                 <div class="flex flex-wrap justify-end gap-1 mt-1">
-                  ${h.votes.length > 0 ? h.votes.map(v => `<span class="bg-slate-200 text-slate-800 text-[11px] font-semibold px-2 py-0.5 rounded-md">${v}</span>`).join('') : '<span class="text-[11px] text-slate-400 italic">Aucun vote</span>'}
+                  ${votes.length > 0 ? votes.map(v => `<span class="bg-slate-200 text-slate-800 text-[11px] font-semibold px-2 py-0.5 rounded-md">${v}</span>`).join('') : '<span class="text-[11px] text-slate-400 italic">Aucun vote</span>'}
                 </div>
               </div>
             </div>
@@ -307,7 +393,8 @@
 
     function renderSummary() {
       const summary = document.getElementById('summaryContent');
-      const sorted = [...houses].sort((a, b) => b.votes.length - a.votes.length);
+      const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
+      const sorted = [...houses].sort((a, b) => (b.votes?.length || 0) - (a.votes?.length || 0));
 
       summary.innerHTML = sorted.map((h, i) => `
         <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0">
@@ -317,8 +404,8 @@
             <span class="text-xs text-slate-500">— ${h.distanceNantes}</span>
           </div>
           <div class="flex items-center gap-3">
-            <span class="text-xs font-bold text-emerald-600">${h.totalPrice ? Math.round(h.totalPrice / (parseInt(document.getElementById('nbParticipants').value) || 8)) : '-'}€/pers</span>
-            <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${h.votes.length} vote(s) : ${h.votes.join(', ') || 'aucun'}</span>
+            <span class="text-xs font-bold text-emerald-600">${h.totalPrice ? Math.round(h.totalPrice / nb) : '-'}€/pers</span>
+            <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${(h.votes || []).length} vote(s) : ${(h.votes || []).join(', ') || 'aucun'}</span>
           </div>
         </div>
       `).join('');
@@ -326,7 +413,7 @@
 
     function copySummary() {
       const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
-      const sorted = [...houses].sort((a, b) => b.votes.length - a.votes.length);
+      const sorted = [...houses].sort((a, b) => (b.votes?.length || 0) - (a.votes?.length || 0));
       let text = `🎄 *Noel CC - 19 décembre - Votes* (Base ${nb} personnes)\n\n`;
 
       sorted.forEach((h, i) => {
@@ -334,9 +421,11 @@
         text += `${i + 1}. *${h.title}* (${h.source})\n`;
         text += `   📍 Distance : ${h.distanceNantes}\n`;
         text += `   💰 Prix : ${ppp}€ / pers (Total: ${h.totalPrice}€)\n`;
-        text += `   🗳️ Votes (${h.votes.length}) : ${h.votes.join(', ') || 'aucun'}\n`;
+        text += `   🗳️ Votes (${(h.votes || []).length}) : ${(h.votes || []).join(', ') || 'aucun'}\n`;
         text += `   🔗 Lien : ${h.url}\n\n`;
       });
+
+      text += `👉 Lien des votes : ${window.location.href}`;
 
       navigator.clipboard.writeText(text).then(() => {
         alert("Récapitulatif copié ! Tu peux le coller dans ton groupe WhatsApp 📋");
@@ -345,8 +434,12 @@
       });
     }
 
-    // Init
+    // DÉMARRAGE ET POLLING EN TEMPS RÉEL (toutes les 4 secondes)
     render();
+    fetchCloudData();
+    setInterval(() => {
+      fetchCloudData();
+    }, 4000);
   </script>
 </body>
 </html>
