@@ -30,17 +30,17 @@
     <!-- HEADER -->
     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2.5 flex-wrap">
           <h1 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            🎄 Noel CC - 19 décembre
+            🎄 Noel CC - 19 décembre - Votes
           </h1>
-          <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 sync-active"></span>
-            <span id="syncText">En direct</span>
+          <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="syncText">Connexion...</span>
           </span>
         </div>
         <p class="text-xs sm:text-sm text-slate-500 mt-1">
-          Choix de la maison pour le week-end du 19 décembre • <span id="lastSyncTime" class="text-slate-400">Synchro...</span>
+          Choix de la maison pour le 19 décembre (base Nantes) • <span id="lastSyncTime" class="text-slate-400">Chargement...</span>
         </p>
       </div>
 
@@ -48,7 +48,7 @@
       <div class="flex flex-wrap items-center gap-3">
         <div class="bg-slate-100 px-3 py-2 rounded-xl flex items-center gap-2 text-sm border border-slate-200">
           <span class="text-slate-600 font-medium">👥 Base :</span>
-          <input type="number" id="nbParticipants" value="8" min="1" max="30" onchange="handleParticipantsChange()" class="w-14 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-bold text-slate-800">
+          <input type="number" id="nbParticipants" value="8" min="1" max="30" onchange="render()" class="w-14 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-bold text-slate-800">
           <span class="text-xs text-slate-500">pers.</span>
         </div>
 
@@ -66,7 +66,7 @@
 
     <!-- RECAPITULATIF / CLASSEMENT -->
     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between flex-wrap gap-2">
         <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
           📊 Classement en temps réel
         </h2>
@@ -93,12 +93,10 @@
   </div>
 
   <script>
-    // ROOM ID PARTAGÉE ENTRE TOUS LES VOTANTS
-    const ROOM_KEY = "noel_cc_nantes_votes_v1";
-    const ENDPOINT_URL = `https://api.counterapi.dev/v1/noel_cc_nantes/${ROOM_KEY}`;
-    const CLOUD_STORAGE_KEY = `https://api.restful-api.dev/objects`;
+    // BASE DE DONNÉES FIREBASE REALTIME DATABASE
+    const FIREBASE_DB_URL = "https://noel-cc-default-rtdb.europe-west1.firebasedatabase.app/noel_cc";
 
-    // LISTE INITIALE DES MAISONS
+    // LISTE INITIALE DES 9 MAISONS
     const INITIAL_HOUSES = [
       {
         id: 1,
@@ -107,7 +105,7 @@
         url: "https://hmwy.onelink.me/hD4t/e0tix3fc",
         distanceNantes: "25 min en voiture",
         totalPrice: 480,
-        votes: []
+        votes: {}
       },
       {
         id: 2,
@@ -116,7 +114,7 @@
         url: "https://hmwy.onelink.me/hD4t/6jiw436e",
         distanceNantes: "35 min en voiture",
         totalPrice: 560,
-        votes: []
+        votes: {}
       },
       {
         id: 3,
@@ -125,7 +123,7 @@
         url: "https://hmwy.onelink.me/hD4t/t9xzqsk0",
         distanceNantes: "30 min en voiture",
         totalPrice: 520,
-        votes: []
+        votes: {}
       },
       {
         id: 4,
@@ -134,7 +132,7 @@
         url: "https://www.airbnb.fr/rooms/981084439346180186?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=55e3b1a0-5548-4bc7-9f06-e9c48612c011",
         distanceNantes: "20 min en voiture",
         totalPrice: 500,
-        votes: []
+        votes: {}
       },
       {
         id: 5,
@@ -143,7 +141,7 @@
         url: "https://www.airbnb.fr/rooms/34166502?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=8f967ee9-5a95-4ebe-81ac-07bde1571a83",
         distanceNantes: "25 min en voiture",
         totalPrice: 460,
-        votes: []
+        votes: {}
       },
       {
         id: 6,
@@ -152,7 +150,7 @@
         url: "https://www.airbnb.fr/rooms/877905334222116431?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=581827c4-08c6-4fa8-9e68-f4ed27d3353f",
         distanceNantes: "40 min en voiture",
         totalPrice: 600,
-        votes: []
+        votes: {}
       },
       {
         id: 7,
@@ -161,7 +159,7 @@
         url: "https://www.airbnb.fr/rooms/1165885892364810219?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=01783b27-e524-4c57-b02e-d5883ca87e1a",
         distanceNantes: "30 min en voiture",
         totalPrice: 540,
-        votes: []
+        votes: {}
       },
       {
         id: 8,
@@ -170,7 +168,7 @@
         url: "https://www.airbnb.fr/rooms/1798655902158824118?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=380b2fde-a073-4407-90cf-eafd648dd1c8",
         distanceNantes: "15 min en voiture",
         totalPrice: 580,
-        votes: []
+        votes: {}
       },
       {
         id: 9,
@@ -179,119 +177,89 @@
         url: "https://www.airbnb.fr/rooms/1348371321617676327?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=ebb225f4-b52c-4d24-8e38-59637a21e0e9",
         distanceNantes: "35 min en voiture",
         totalPrice: 490,
-        votes: []
+        votes: {}
       }
     ];
 
     let houses = JSON.parse(JSON.stringify(INITIAL_HOUSES));
 
-    // Récupérer le prénom de cet utilisateur
+    // Nettoyer le prénom pour en faire une clé Firebase valide (pas de . # $ [ ] /)
+    function toSafeKey(name) {
+      return name
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9_-]/g, "_");
+    }
+
+    // Extraire la liste des prénoms votants d'une maison
+    function getVoterNames(house) {
+      if (!house.votes || typeof house.votes !== 'object') return [];
+      return Object.values(house.votes)
+        .filter(v => v && v.name)
+        .map(v => v.name);
+    }
+
+    // Récupérer le prénom sauvegardé sur cet appareil
     const savedVoter = localStorage.getItem('noel_cc_voter_name');
     if (savedVoter) {
       document.getElementById('voterName').value = savedVoter;
     }
 
-    // Récupérer le cache local
-    const cached = localStorage.getItem('noel_cc_local_cache');
-    if (cached) {
+    // LECTURE DEPUIS FIREBASE
+    async function fetchCloudData(isManual = false) {
       try {
-        mergeData(JSON.parse(cached));
-      } catch (e) {}
-    }
+        const res = await fetch(`${FIREBASE_DB_URL}.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
 
-    // SYNC CLOUD (Dual backend avec fallback automatique)
-    const PRIMARY_API = `https://kvdb.io/4y9hN6n1pG6X1sD8qN3kPq/noel_cc_2026_votes_v2`;
-
-    async function fetchCloudData() {
-      try {
-        const res = await fetch(PRIMARY_API + '?t=' + Date.now(), { cache: 'no-store' });
-        if (res.ok) {
-          const remote = await res.json();
-          if (Array.isArray(remote) && remote.length > 0) {
-            mergeData(remote);
-            localStorage.setItem('noel_cc_local_cache', JSON.stringify(houses));
-            render();
-            updateLastSync();
-            setSyncStatus('En direct', true);
-            return;
+        houses.forEach(h => {
+          const idKey = String(h.id);
+          // Votes par maison
+          if (data && data.votes && data.votes[idKey]) {
+            h.votes = data.votes[idKey];
+          } else {
+            h.votes = {};
           }
-        }
-      } catch (e) {
-        console.warn("Sync en arrière-plan...", e);
-      }
-      setSyncStatus('Prêt', true);
-    }
-
-    async function saveToCloud() {
-      setSyncStatus('Sauvegarde...', true);
-      localStorage.setItem('noel_cc_local_cache', JSON.stringify(houses));
-      try {
-        await fetch(PRIMARY_API, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(houses)
+          // Métadonnées éditées (distance / prix)
+          if (data && data.meta && data.meta[idKey]) {
+            if (data.meta[idKey].distanceNantes !== undefined) {
+              h.distanceNantes = data.meta[idKey].distanceNantes;
+            }
+            if (data.meta[idKey].totalPrice !== undefined) {
+              h.totalPrice = data.meta[idKey].totalPrice;
+            }
+          }
         });
-        showToast("Vote partagé avec tout le monde ! 🚀", "✅");
-        setSyncStatus('En direct', true);
+
+        setSyncStatus('En direct', 'ok');
         updateLastSync();
-      } catch (e) {
-        showToast("Enregistré sur cet appareil", "💾");
-        setSyncStatus('Sauvegarde locale', false);
+
+        // Ne pas écraser l'input si l'utilisateur est en train d'écrire dedans
+        const active = document.activeElement;
+        const isEditingHouseField = active && active.dataset && active.dataset.houseInput === 'true';
+        if (!isEditingHouseField) {
+          render();
+        } else {
+          renderSummary();
+        }
+
+        if (isManual) {
+          showToast("Votes à jour !", "✅");
+        }
+      } catch (err) {
+        console.error("Erreur Firebase GET :", err);
+        setSyncStatus('Erreur synchro', 'err');
+        if (isManual) {
+          showToast("Impossible de joindre Firebase (" + err.message + ")", "⚠️");
+        }
       }
     }
 
-    function mergeData(remoteList) {
-      houses.forEach((h, i) => {
-        const found = remoteList.find(r => r.id === h.id) || remoteList[i];
-        if (found) {
-          h.votes = Array.from(new Set(found.votes || []));
-          if (found.distanceNantes) h.distanceNantes = found.distanceNantes;
-          if (found.totalPrice) h.totalPrice = found.totalPrice;
-        }
-      });
-    }
-
-    function updateLastSync() {
-      const now = new Date();
-      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      document.getElementById('lastSyncTime').innerText = `Dernière synchro : ${timeStr}`;
-    }
-
-    function setSyncStatus(text, ok) {
-      document.getElementById('syncText').innerText = text;
-      document.getElementById('syncBadge').className = ok 
-        ? "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
-        : "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200";
-    }
-
-    function showToast(msg, icon = "💾") {
-      const toast = document.getElementById('toast');
-      document.getElementById('toastMsg').innerText = msg;
-      document.getElementById('toastIcon').innerText = icon;
-      toast.classList.remove('translate-y-20', 'opacity-0');
-      toast.classList.add('translate-y-0', 'opacity-100');
-      setTimeout(() => {
-        toast.classList.remove('translate-y-0', 'opacity-100');
-        toast.classList.add('translate-y-20', 'opacity-0');
-      }, 2500);
-    }
-
-    async function manualSync() {
-      showToast("Actualisation des votes...", "🔄");
-      await fetchCloudData();
-    }
-
-    // ACTIONS UTILISATEUR
-    function saveCurrentVoter() {
-      const name = document.getElementById('voterName').value.trim();
-      localStorage.setItem('noel_cc_voter_name', name);
-      render();
-    }
-
-    function handleParticipantsChange() {
-      render();
-    }
-
+    // ÉCRITURE ATOMIQUE D'UN VOTE DANS FIREBASE
     async function toggleVote(houseId) {
       const voter = document.getElementById('voterName').value.trim();
       if (!voter) {
@@ -302,50 +270,152 @@
 
       const house = houses.find(h => h.id === houseId);
       if (!house) return;
-      if (!house.votes) house.votes = [];
+      if (!house.votes) house.votes = {};
 
-      const idx = house.votes.indexOf(voter);
-      if (idx > -1) {
-        house.votes.splice(idx, 1);
+      const key = toSafeKey(voter);
+      const alreadyVoted = Boolean(house.votes[key]);
+      const voteUrl = `${FIREBASE_DB_URL}/votes/${houseId}/${encodeURIComponent(key)}.json`;
+
+      // Mise à jour optimiste locale
+      if (alreadyVoted) {
+        delete house.votes[key];
       } else {
-        house.votes.push(voter);
+        house.votes[key] = { name: voter, at: Date.now() };
         confetti({ particleCount: 30, spread: 50, origin: { y: 0.8 } });
       }
-
       render();
-      await saveToCloud();
+      setSyncStatus('Envoi...', 'loading');
+
+      try {
+        const res = await fetch(voteUrl, alreadyVoted ? {
+          method: 'DELETE'
+        } : {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: voter, at: Date.now() })
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        setSyncStatus('En direct', 'ok');
+        updateLastSync();
+        showToast(alreadyVoted ? "Vote retiré pour tout le monde" : "Vote enregistré pour tout le monde ! 🚀", "✅");
+      } catch (err) {
+        console.error("Erreur Firebase VOTE :", err);
+        setSyncStatus('Erreur synchro', 'err');
+        showToast("Erreur lors de l'envoi (" + err.message + ")", "⚠️");
+        // Re-synchroniser pour rétablir l'état réel
+        fetchCloudData();
+      }
     }
 
+    // ÉCRITURE D'UNE MODIF (DISTANCE OU PRIX) DANS FIREBASE
     async function updateHouseField(houseId, field, value) {
       const house = houses.find(h => h.id === houseId);
-      if (house) {
-        if (field === 'totalPrice') {
-          house.totalPrice = parseFloat(value) || 0;
-        } else {
-          house[field] = value;
-        }
-        render();
-        await saveToCloud();
+      if (!house) return;
+
+      const parsedValue = field === 'totalPrice' ? (parseFloat(value) || 0) : value;
+      house[field] = parsedValue;
+      render();
+
+      const metaUrl = `${FIREBASE_DB_URL}/meta/${houseId}.json`;
+      setSyncStatus('Envoi...', 'loading');
+
+      try {
+        const res = await fetch(metaUrl, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [field]: parsedValue })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        setSyncStatus('En direct', 'ok');
+        updateLastSync();
+        showToast("Modification partagée !", "💾");
+      } catch (err) {
+        console.error("Erreur Firebase META :", err);
+        setSyncStatus('Erreur synchro', 'err');
+        showToast("Erreur de sauvegarde (" + err.message + ")", "⚠️");
       }
+    }
+
+    function saveCurrentVoter() {
+      const name = document.getElementById('voterName').value.trim();
+      localStorage.setItem('noel_cc_voter_name', name);
+      render();
+    }
+
+    function manualSync() {
+      setSyncStatus('Synchro...', 'loading');
+      fetchCloudData(true);
+    }
+
+    function updateLastSync() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById('lastSyncTime').innerText = `Dernière synchro : ${timeStr}`;
+    }
+
+    function setSyncStatus(text, state) {
+      const badge = document.getElementById('syncBadge');
+      const dot = document.getElementById('syncDot');
+      document.getElementById('syncText').innerText = text;
+
+      if (state === 'ok') {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500 sync-active";
+      } else if (state === 'loading') {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200";
+        dot.className = "w-2 h-2 rounded-full bg-blue-500 sync-active";
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200";
+        dot.className = "w-2 h-2 rounded-full bg-rose-500";
+      }
+    }
+
+    function showToast(msg, icon = "💾") {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').innerText = msg;
+      document.getElementById('toastIcon').innerText = icon;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2500);
+    }
+
+    // ÉCHAPPER LE HTML POUR ÉVITER TOUT PROBLÈME D'AFFICHAGE
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     // RENDU VISUEL
     function render() {
       const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
       const currentVoter = document.getElementById('voterName').value.trim();
+      const currentKey = currentVoter ? toSafeKey(currentVoter) : '';
       const container = document.getElementById('housesContainer');
       container.innerHTML = '';
 
       let maxVotes = 0;
       houses.forEach(h => {
-        if (h.votes && h.votes.length > maxVotes) maxVotes = h.votes.length;
+        const count = getVoterNames(h).length;
+        if (count > maxVotes) maxVotes = count;
       });
 
       houses.forEach((h, index) => {
-        const votes = h.votes || [];
+        const voterNames = getVoterNames(h);
         const pricePerPerson = h.totalPrice ? Math.round(h.totalPrice / nb) : '-';
-        const hasVoted = currentVoter && votes.includes(currentVoter);
-        const isLeading = maxVotes > 0 && votes.length === maxVotes;
+        const hasVoted = currentKey && h.votes && Boolean(h.votes[currentKey]);
+        const isLeading = maxVotes > 0 && voterNames.length === maxVotes;
 
         const card = document.createElement('div');
         card.className = `bg-white p-5 rounded-2xl border transition ${isLeading ? 'border-amber-400 bg-amber-50/20 shadow-md ring-1 ring-amber-300' : 'border-slate-200 shadow-sm'}`;
@@ -357,7 +427,7 @@
             <div class="flex-1 space-y-1.5">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${h.source === 'Airbnb' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'}">
-                  ${h.source}
+                  ${escapeHtml(h.source)}
                 </span>
                 <h3 class="font-bold text-slate-900 text-base">
                   Maison #${index + 1}
@@ -366,7 +436,7 @@
               </div>
 
               <div>
-                <a href="${h.url}" target="_blank" rel="noopener" class="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1">
+                <a href="${escapeHtml(h.url)}" target="_blank" rel="noopener" class="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1">
                   <span>Voir l'annonce complète</span>
                   <span class="text-xs">↗</span>
                 </a>
@@ -376,7 +446,7 @@
             <!-- DISTANCE NANTES -->
             <div class="md:w-56 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">🚗 Distance de Nantes</label>
-              <input type="text" value="${h.distanceNantes}" onchange="updateHouseField(${h.id}, 'distanceNantes', this.value)" class="w-full text-xs font-semibold bg-white border border-slate-200 rounded px-2 py-1 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500">
+              <input type="text" data-house-input="true" value="${escapeHtml(h.distanceNantes)}" onchange="updateHouseField(${h.id}, 'distanceNantes', this.value)" class="w-full text-xs font-semibold bg-white border border-slate-200 rounded px-2 py-1 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500">
             </div>
 
             <!-- PRIX PAR PERSONNE -->
@@ -387,7 +457,7 @@
               </div>
               <div class="flex items-center justify-center gap-1 text-[11px] text-slate-400 mt-0.5">
                 <span>Total:</span>
-                <input type="number" value="${h.totalPrice}" onchange="updateHouseField(${h.id}, 'totalPrice', this.value)" class="w-14 text-center font-bold bg-white border border-slate-200 rounded px-1 py-0.5 text-slate-700">
+                <input type="number" data-house-input="true" value="${h.totalPrice}" onchange="updateHouseField(${h.id}, 'totalPrice', this.value)" class="w-16 text-center font-bold bg-white border border-slate-200 rounded px-1 py-0.5 text-slate-700">
                 <span>€</span>
               </div>
             </div>
@@ -400,9 +470,9 @@
 
               <!-- Liste des votants -->
               <div class="w-full text-right">
-                <span class="text-xs font-bold text-slate-700">${votes.length} vote(s)</span>
+                <span class="text-xs font-bold text-slate-700">${voterNames.length} vote(s)</span>
                 <div class="flex flex-wrap justify-end gap-1 mt-1">
-                  ${votes.length > 0 ? votes.map(v => `<span class="bg-slate-200 text-slate-800 text-[11px] font-semibold px-2 py-0.5 rounded-md">${v}</span>`).join('') : '<span class="text-[11px] text-slate-400 italic">Aucun vote</span>'}
+                  ${voterNames.length > 0 ? voterNames.map(v => `<span class="bg-slate-200 text-slate-800 text-[11px] font-semibold px-2 py-0.5 rounded-md">${escapeHtml(v)}</span>`).join('') : '<span class="text-[11px] text-slate-400 italic">Aucun vote</span>'}
                 </div>
               </div>
             </div>
@@ -419,34 +489,38 @@
     function renderSummary() {
       const summary = document.getElementById('summaryContent');
       const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
-      const sorted = [...houses].sort((a, b) => (b.votes?.length || 0) - (a.votes?.length || 0));
+      const sorted = [...houses].sort((a, b) => getVoterNames(b).length - getVoterNames(a).length);
 
-      summary.innerHTML = sorted.map((h, i) => `
-        <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0">
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-slate-700">${i + 1}.</span>
-            <span class="font-semibold text-slate-800">${h.title} (${h.source})</span>
-            <span class="text-xs text-slate-500">— ${h.distanceNantes}</span>
+      summary.innerHTML = sorted.map((h, i) => {
+        const names = getVoterNames(h);
+        return `
+          <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0 gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-700">${i + 1}.</span>
+              <span class="font-semibold text-slate-800">${escapeHtml(h.title)} (${escapeHtml(h.source)})</span>
+              <span class="text-xs text-slate-500">— ${escapeHtml(h.distanceNantes)}</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-bold text-emerald-600">${h.totalPrice ? Math.round(h.totalPrice / nb) : '-'}€/pers</span>
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${names.length} vote(s) : ${names.length ? escapeHtml(names.join(', ')) : 'aucun'}</span>
+            </div>
           </div>
-          <div class="flex items-center gap-3">
-            <span class="text-xs font-bold text-emerald-600">${h.totalPrice ? Math.round(h.totalPrice / nb) : '-'}€/pers</span>
-            <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${(h.votes || []).length} vote(s) : ${(h.votes || []).join(', ') || 'aucun'}</span>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     function copySummary() {
       const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
-      const sorted = [...houses].sort((a, b) => (b.votes?.length || 0) - (a.votes?.length || 0));
+      const sorted = [...houses].sort((a, b) => getVoterNames(b).length - getVoterNames(a).length);
       let text = `🎄 *Noel CC - 19 décembre - Votes* (Base ${nb} personnes)\n\n`;
 
       sorted.forEach((h, i) => {
+        const names = getVoterNames(h);
         const ppp = h.totalPrice ? Math.round(h.totalPrice / nb) : '-';
         text += `${i + 1}. *${h.title}* (${h.source})\n`;
         text += `   📍 Distance : ${h.distanceNantes}\n`;
         text += `   💰 Prix : ${ppp}€ / pers (Total: ${h.totalPrice}€)\n`;
-        text += `   🗳️ Votes (${(h.votes || []).length}) : ${(h.votes || []).join(', ') || 'aucun'}\n`;
+        text += `   🗳️ Votes (${names.length}) : ${names.join(', ') || 'aucun'}\n`;
         text += `   🔗 Lien : ${h.url}\n\n`;
       });
 
@@ -462,7 +536,7 @@
     // INIT & POLLING AUTOMATIQUE TOUTES LES 3 SECONDES
     render();
     fetchCloudData();
-    setInterval(fetchCloudData, 3000);
+    setInterval(() => fetchCloudData(false), 3000);
   </script>
 </body>
 </html>
