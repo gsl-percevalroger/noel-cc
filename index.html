@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Noel CC - 19 décembre - Votes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen p-4 sm:p-8">
+
+  <div class="max-w-5xl mx-auto space-y-6">
+
+    <!-- HEADER -->
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
+          🎄 Noel CC - 19 décembre - Votes
+        </h1>
+        <p class="text-sm text-slate-500 mt-1">
+          Choix de la maison pour le week-end du 19 décembre (base Nantes).
+        </p>
+      </div>
+
+      <!-- Controls: Nb participants + Identité votant -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="bg-slate-100 px-3 py-2 rounded-xl flex items-center gap-2 text-sm border border-slate-200">
+          <span class="text-slate-600 font-medium">👥 Participants :</span>
+          <input type="number" id="nbParticipants" value="8" min="1" max="30" onchange="updateCalculations()" class="w-14 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-bold text-slate-800">
+        </div>
+
+        <div class="bg-slate-100 px-3 py-2 rounded-xl flex items-center gap-2 text-sm border border-slate-200">
+          <span class="text-slate-600 font-medium">🙋 Ton prénom :</span>
+          <input type="text" id="voterName" placeholder="Ex: Perceval" oninput="saveCurrentVoter()" class="w-28 px-2 py-1 bg-white border border-slate-300 rounded-lg font-bold text-slate-800">
+        </div>
+      </div>
+    </div>
+
+    <!-- LISTE DES MAISONS -->
+    <div class="space-y-4" id="housesContainer">
+      <!-- Généré par JS -->
+    </div>
+
+    <!-- RECAPITULATIF / CLASSEMENT -->
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          📊 Résumé des votes
+        </h2>
+        <button onclick="copySummary()" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition">
+          📋 Copier pour WhatsApp
+        </button>
+      </div>
+      <div id="summaryContent" class="text-sm text-slate-600 space-y-1">
+        <!-- Généré par JS -->
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // LISTE DES MAISONS FOURNIES
+    let houses = [
+      {
+        id: 1,
+        source: "Abritel",
+        title: "Hébergement Abritel #1",
+        url: "https://hmwy.onelink.me/hD4t/e0tix3fc",
+        distanceNantes: "25 min en voiture",
+        totalPrice: 480,
+        votes: []
+      },
+      {
+        id: 2,
+        source: "Abritel",
+        title: "Hébergement Abritel #2",
+        url: "https://hmwy.onelink.me/hD4t/6jiw436e",
+        distanceNantes: "35 min en voiture",
+        totalPrice: 560,
+        votes: []
+      },
+      {
+        id: 3,
+        source: "Abritel",
+        title: "Hébergement Abritel #3",
+        url: "https://hmwy.onelink.me/hD4t/t9xzqsk0",
+        distanceNantes: "30 min en voiture",
+        totalPrice: 520,
+        votes: []
+      },
+      {
+        id: 4,
+        source: "Airbnb",
+        title: "Maison Airbnb (981084...)",
+        url: "https://www.airbnb.fr/rooms/981084439346180186?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=55e3b1a0-5548-4bc7-9f06-e9c48612c011",
+        distanceNantes: "20 min en voiture",
+        totalPrice: 500,
+        votes: []
+      },
+      {
+        id: 5,
+        source: "Airbnb",
+        title: "Maison Airbnb (34166502)",
+        url: "https://www.airbnb.fr/rooms/34166502?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=8f967ee9-5a95-4ebe-81ac-07bde1571a83",
+        distanceNantes: "25 min en voiture",
+        totalPrice: 460,
+        votes: []
+      },
+      {
+        id: 6,
+        source: "Airbnb",
+        title: "Maison Airbnb (877905...)",
+        url: "https://www.airbnb.fr/rooms/877905334222116431?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=581827c4-08c6-4fa8-9e68-f4ed27d3353f",
+        distanceNantes: "40 min en voiture",
+        totalPrice: 600,
+        votes: []
+      },
+      {
+        id: 7,
+        source: "Airbnb",
+        title: "Maison Airbnb (116588...)",
+        url: "https://www.airbnb.fr/rooms/1165885892364810219?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=01783b27-e524-4c57-b02e-d5883ca87e1a",
+        distanceNantes: "30 min en voiture",
+        totalPrice: 540,
+        votes: []
+      },
+      {
+        id: 8,
+        source: "Airbnb",
+        title: "Maison Airbnb (179865...)",
+        url: "https://www.airbnb.fr/rooms/1798655902158824118?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=380b2fde-a073-4407-90cf-eafd648dd1c8",
+        distanceNantes: "15 min en voiture",
+        totalPrice: 580,
+        votes: []
+      },
+      {
+        id: 9,
+        source: "Airbnb",
+        title: "Maison Airbnb (134837...)",
+        url: "https://www.airbnb.fr/rooms/1348371321617676327?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=ebb225f4-b52c-4d24-8e38-59637a21e0e9",
+        distanceNantes: "35 min en voiture",
+        totalPrice: 490,
+        votes: []
+      }
+    ];
+
+    // Charger les votes sauvés si existants
+    const saved = localStorage.getItem('nantes_house_votes');
+    if (saved) {
+      try {
+        const loaded = JSON.parse(saved);
+        houses.forEach((h, i) => {
+          if (loaded[i]) {
+            h.votes = loaded[i].votes || [];
+            if (loaded[i].distanceNantes) h.distanceNantes = loaded[i].distanceNantes;
+            if (loaded[i].totalPrice) h.totalPrice = loaded[i].totalPrice;
+          }
+        });
+      } catch(e) {}
+    }
+
+    // Récupérer le prénom sauvegardé
+    const savedVoter = localStorage.getItem('nantes_current_voter');
+    if (savedVoter) {
+      document.getElementById('voterName').value = savedVoter;
+    }
+
+    function saveState() {
+      localStorage.setItem('nantes_house_votes', JSON.stringify(houses));
+    }
+
+    function saveCurrentVoter() {
+      const name = document.getElementById('voterName').value.trim();
+      localStorage.setItem('nantes_current_voter', name);
+      render();
+    }
+
+    function updateCalculations() {
+      render();
+    }
+
+    function toggleVote(houseId) {
+      const voter = document.getElementById('voterName').value.trim();
+      if (!voter) {
+        alert("Veuillez d'abord entrer votre prénom en haut à droite !");
+        document.getElementById('voterName').focus();
+        return;
+      }
+
+      const house = houses.find(h => h.id === houseId);
+      if (!house) return;
+
+      const idx = house.votes.indexOf(voter);
+      if (idx > -1) {
+        house.votes.splice(idx, 1); // Retirer le vote
+      } else {
+        house.votes.push(voter); // Ajouter le vote
+      }
+
+      saveState();
+      render();
+    }
+
+    function updateHouseField(houseId, field, value) {
+      const house = houses.find(h => h.id === houseId);
+      if (house) {
+        if (field === 'totalPrice') {
+          house.totalPrice = parseFloat(value) || 0;
+        } else {
+          house[field] = value;
+        }
+        saveState();
+        render();
+      }
+    }
+
+    function render() {
+      const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
+      const currentVoter = document.getElementById('voterName').value.trim();
+      const container = document.getElementById('housesContainer');
+      container.innerHTML = '';
+
+      // Trouver le max de votes pour surligner le gagnant
+      let maxVotes = 0;
+      houses.forEach(h => {
+        if (h.votes.length > maxVotes) maxVotes = h.votes.length;
+      });
+
+      houses.forEach((h, index) => {
+        const pricePerPerson = h.totalPrice ? Math.round(h.totalPrice / nb) : '-';
+        const hasVoted = currentVoter && h.votes.includes(currentVoter);
+        const isLeading = maxVotes > 0 && h.votes.length === maxVotes;
+
+        const card = document.createElement('div');
+        card.className = `bg-white p-5 rounded-2xl border transition ${isLeading ? 'border-amber-400 bg-amber-50/20 shadow-md ring-1 ring-amber-300' : 'border-slate-200 shadow-sm'}`;
+
+        card.innerHTML = `
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            
+            <!-- INFOS MAISON & LIEN -->
+            <div class="flex-1 space-y-1.5">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${h.source === 'Airbnb' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'}">
+                  ${h.source}
+                </span>
+                <h3 class="font-bold text-slate-900 text-base">
+                  Maison #${index + 1}
+                </h3>
+                ${isLeading ? '<span class="text-xs bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-md">👑 En tête</span>' : ''}
+              </div>
+
+              <div>
+                <a href="${h.url}" target="_blank" class="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1">
+                  <span>Voir l'annonce en ligne</span>
+                  <span class="text-xs">↗</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- DISTANCE NANTES -->
+            <div class="md:w-56 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">🚗 Distance de Nantes</label>
+              <input type="text" value="${h.distanceNantes}" onchange="updateHouseField(${h.id}, 'distanceNantes', this.value)" class="w-full text-xs font-semibold bg-white border border-slate-200 rounded px-2 py-1 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500">
+            </div>
+
+            <!-- PRIX PAR PERSONNE -->
+            <div class="md:w-44 bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-center">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">💰 Prix / pers (${nb} pers)</span>
+              <div class="text-lg font-extrabold text-emerald-600 mt-0.5">
+                ${pricePerPerson} €
+              </div>
+              <div class="flex items-center justify-center gap-1 text-[11px] text-slate-400 mt-0.5">
+                <span>Total:</span>
+                <input type="number" value="${h.totalPrice}" onchange="updateHouseField(${h.id}, 'totalPrice', this.value)" class="w-14 text-center font-bold bg-white border border-slate-200 rounded px-1 py-0.5 text-slate-700">
+                <span>€</span>
+              </div>
+            </div>
+
+            <!-- ZONE DE VOTE PAR NOM -->
+            <div class="md:w-60 flex flex-col justify-between items-end gap-2 border-t md:border-t-0 md:border-l border-slate-100 pt-3 md:pt-0 md:pl-4">
+              <button onclick="toggleVote(${h.id})" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${hasVoted ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'}">
+                <span>${hasVoted ? '✅ Tu as voté !' : '🗳️ Je vote pour celle-ci'}</span>
+              </button>
+
+              <!-- Liste des votants pour cette maison -->
+              <div class="w-full text-right">
+                <span class="text-xs font-bold text-slate-700">${h.votes.length} vote(s)</span>
+                <div class="flex flex-wrap justify-end gap-1 mt-1">
+                  ${h.votes.length > 0 ? h.votes.map(v => `<span class="bg-slate-200 text-slate-800 text-[11px] font-semibold px-2 py-0.5 rounded-md">${v}</span>`).join('') : '<span class="text-[11px] text-slate-400 italic">Aucun vote</span>'}
+                </div>
+              </div>
+            </div>
+
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+
+      renderSummary();
+    }
+
+    function renderSummary() {
+      const summary = document.getElementById('summaryContent');
+      const sorted = [...houses].sort((a, b) => b.votes.length - a.votes.length);
+
+      summary.innerHTML = sorted.map((h, i) => `
+        <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-slate-700">${i + 1}.</span>
+            <span class="font-semibold text-slate-800">${h.title} (${h.source})</span>
+            <span class="text-xs text-slate-500">— ${h.distanceNantes}</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-xs font-bold text-emerald-600">${h.totalPrice ? Math.round(h.totalPrice / (parseInt(document.getElementById('nbParticipants').value) || 8)) : '-'}€/pers</span>
+            <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${h.votes.length} vote(s) : ${h.votes.join(', ') || 'aucun'}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function copySummary() {
+      const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
+      const sorted = [...houses].sort((a, b) => b.votes.length - a.votes.length);
+      let text = `🎄 *Noel CC - 19 décembre - Votes* (Base ${nb} personnes)\n\n`;
+
+      sorted.forEach((h, i) => {
+        const ppp = h.totalPrice ? Math.round(h.totalPrice / nb) : '-';
+        text += `${i + 1}. *${h.title}* (${h.source})\n`;
+        text += `   📍 Distance : ${h.distanceNantes}\n`;
+        text += `   💰 Prix : ${ppp}€ / pers (Total: ${h.totalPrice}€)\n`;
+        text += `   🗳️ Votes (${h.votes.length}) : ${h.votes.join(', ') || 'aucun'}\n`;
+        text += `   🔗 Lien : ${h.url}\n\n`;
+      });
+
+      navigator.clipboard.writeText(text).then(() => {
+        alert("Récapitulatif copié ! Tu peux le coller dans ton groupe WhatsApp 📋");
+      }).catch(() => {
+        prompt("Copier le récapitulatif :", text);
+      });
+    }
+
+    // Init
+    render();
+  </script>
+</body>
+</html>
