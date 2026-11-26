@@ -44,8 +44,8 @@
         </p>
       </div>
 
-      <!-- Controls: Nb participants + Identité votant -->
-      <div class="flex flex-wrap items-center gap-3">
+      <!-- Controls: Nb participants + Identité votant + Bouton ajouter -->
+      <div class="flex flex-wrap items-center gap-2.5">
         <div class="bg-slate-100 px-3 py-2 rounded-xl flex items-center gap-2 text-sm border border-slate-200">
           <span class="text-slate-600 font-medium">👥 Base :</span>
           <input type="number" id="nbParticipants" value="8" min="1" max="30" onchange="render()" class="w-14 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-bold text-slate-800">
@@ -56,7 +56,92 @@
           <span class="text-slate-600 font-medium">🙋 Ton prénom :</span>
           <input type="text" id="voterName" placeholder="Ex: Thomas" oninput="saveCurrentVoter()" class="w-28 px-2 py-1 bg-white border border-slate-300 rounded-lg font-bold text-slate-800">
         </div>
+
+        <button onclick="toggleAddPanel()" id="toggleAddBtn" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow-sm">
+          <span>➕</span> Ajouter une maison
+        </button>
       </div>
+    </div>
+
+    <!-- PANNEAU D'AJOUT DE MAISON -->
+    <div id="addHousePanel" class="hidden bg-white p-6 rounded-2xl border-2 border-slate-900/10 shadow-md space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            🏡 Proposer une nouvelle maison
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Colle le lien Airbnb / Abritel, indique la ville et le prix total : la distance depuis Nantes et le prix/pers se calculent tout seuls !
+          </p>
+        </div>
+        <button onclick="toggleAddPanel(false)" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <form id="addHouseForm" onsubmit="handleAddHouse(event)" class="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <!-- URL -->
+        <div class="md:col-span-7">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            Lien de l'annonce (Airbnb, Abritel, Booking...) *
+          </label>
+          <div class="relative">
+            <input type="url" id="newUrl" required placeholder="https://www.airbnb.fr/rooms/... ou https://hmwy.onelink.me/..." oninput="handleUrlInput()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 pr-24">
+            <span id="detectedSourceBadge" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700"></span>
+          </div>
+        </div>
+
+        <!-- NOM OPTIONNEL -->
+        <div class="md:col-span-5">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            Nom / Titre court (optionnel)
+          </label>
+          <input type="text" id="newTitle" placeholder="Ex: Grande maison avec cheminée" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+
+        <!-- VILLE (pour calcul auto distance Nantes) -->
+        <div class="md:col-span-5">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            Ville / Commune (calcul auto depuis Nantes) *
+          </label>
+          <div class="flex gap-2">
+            <input type="text" id="newCity" required placeholder="Ex: Clisson, Pornic, Ancenis..." oninput="debouncedCalcDistance()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+          </div>
+          <p id="distancePreview" class="text-xs text-slate-500 mt-1 min-h-[1rem]">
+            🚗 Tape une ville pour calculer le temps de trajet depuis Nantes
+          </p>
+        </div>
+
+        <!-- DISTANCE CALCULÉE / MODIFIABLE -->
+        <div class="md:col-span-3">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            Temps de trajet retenu
+          </label>
+          <input type="text" id="newDistance" placeholder="Ex: 35 min (32 km)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+
+        <!-- PRIX TOTAL -->
+        <div class="md:col-span-4">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            Prix total (€) *
+          </label>
+          <div class="flex items-center gap-3">
+            <input type="number" id="newTotalPrice" required min="1" placeholder="Ex: 560" oninput="updatePricePreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-slate-900">
+            <div class="shrink-0 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl text-center min-w-[92px]">
+              <span class="block text-[10px] font-bold uppercase text-emerald-700">Prix / pers</span>
+              <span id="pricePerPersonPreview" class="text-sm font-extrabold text-emerald-700">- €</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOUTON SUBMIT -->
+        <div class="md:col-span-12 flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="toggleAddPanel(false)" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+            Annuler
+          </button>
+          <button type="submit" id="submitHouseBtn" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition">
+            ✅ Ajouter pour tout le monde
+          </button>
+        </div>
+      </form>
     </div>
 
     <!-- LISTE DES MAISONS -->
@@ -96,94 +181,125 @@
     // BASE DE DONNÉES FIREBASE REALTIME DATABASE
     const FIREBASE_DB_URL = "https://noel-cc-default-rtdb.europe-west1.firebasedatabase.app/noel_cc";
 
+    // COORDONNÉES DE NANTES (Centre)
+    const NANTES_LON = -1.553621;
+    const NANTES_LAT = 47.218371;
+
     // LISTE INITIALE DES 9 MAISONS
     const INITIAL_HOUSES = [
       {
-        id: 1,
+        id: "1",
         source: "Abritel",
-        title: "Hébergement Abritel #1",
-        url: "https://hmwy.onelink.me/hD4t/e0tix3fc",
-        distanceNantes: "25 min en voiture",
-        totalPrice: 480,
+        title: "Hébergement Abritel #1 (Réf. p2732307)",
+        url: "https://www.abritel.fr/location-vacances/p2732307?chkin=2026-12-19&chkout=2026-12-20&adults=8",
+        distanceNantes: "~25 min en voiture (Région Nantes)",
+        totalPrice: 397,
         votes: {}
       },
       {
-        id: 2,
+        id: "2",
         source: "Abritel",
-        title: "Hébergement Abritel #2",
-        url: "https://hmwy.onelink.me/hD4t/6jiw436e",
-        distanceNantes: "35 min en voiture",
-        totalPrice: 560,
+        title: "Hébergement Abritel #2 (Réf. p5797518a)",
+        url: "https://www.abritel.fr/location-vacances/p5797518a?chkin=2026-12-19&chkout=2026-12-20&adults=8",
+        distanceNantes: "~30 min en voiture (Région Nantes)",
+        totalPrice: 459,
         votes: {}
       },
       {
-        id: 3,
+        id: "3",
         source: "Abritel",
-        title: "Hébergement Abritel #3",
-        url: "https://hmwy.onelink.me/hD4t/t9xzqsk0",
-        distanceNantes: "30 min en voiture",
-        totalPrice: 520,
+        title: "Hébergement Abritel #3 (Réf. p2657222)",
+        url: "https://www.abritel.fr/location-vacances/p2657222?chkin=2026-12-19&chkout=2026-12-20&adults=8",
+        distanceNantes: "~25 min en voiture (Région Nantes)",
+        totalPrice: 453,
         votes: {}
       },
       {
-        id: 4,
+        id: "4",
         source: "Airbnb",
-        title: "Maison Airbnb (981084...)",
-        url: "https://www.airbnb.fr/rooms/981084439346180186?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=55e3b1a0-5548-4bc7-9f06-e9c48612c011",
-        distanceNantes: "20 min en voiture",
-        totalPrice: 500,
+        title: "Le Pressoir de la Grippais (Piscine intérieure chauffée)",
+        url: "https://www.airbnb.fr/rooms/981084439346180186?check_in=2026-12-19&check_out=2026-12-20&adults=10",
+        distanceNantes: "55 min en voiture (62 km — Saint-Aubin-des-Châteaux)",
+        totalPrice: 885,
         votes: {}
       },
       {
-        id: 5,
+        id: "5",
         source: "Airbnb",
-        title: "Maison Airbnb (34166502)",
-        url: "https://www.airbnb.fr/rooms/34166502?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=8f967ee9-5a95-4ebe-81ac-07bde1571a83",
-        distanceNantes: "25 min en voiture",
+        title: "Gîte Pierre Aubrée (Flipper, Étang & Jeux)",
+        url: "https://www.airbnb.fr/rooms/34166502?check_in=2026-12-19&check_out=2026-12-20&adults=10",
+        distanceNantes: "50 min en voiture (54 km — Beaupréau-en-Mauges)",
         totalPrice: 460,
         votes: {}
       },
       {
-        id: 6,
+        id: "6",
         source: "Airbnb",
-        title: "Maison Airbnb (877905...)",
-        url: "https://www.airbnb.fr/rooms/877905334222116431?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=581827c4-08c6-4fa8-9e68-f4ed27d3353f",
-        distanceNantes: "40 min en voiture",
-        totalPrice: 600,
+        title: "Le Logis du Vignoble (Piscine chauffée, Sèvre & Pétanque)",
+        url: "https://www.airbnb.fr/rooms/877905334222116431?check_in=2026-12-19&check_out=2026-12-20&adults=10",
+        distanceNantes: "25 min en voiture (26 km — Le Pallet / Clisson)",
+        totalPrice: 379,
         votes: {}
       },
       {
-        id: 7,
+        id: "7",
         source: "Airbnb",
-        title: "Maison Airbnb (116588...)",
-        url: "https://www.airbnb.fr/rooms/1165885892364810219?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=01783b27-e524-4c57-b02e-d5883ca87e1a",
-        distanceNantes: "30 min en voiture",
-        totalPrice: 540,
+        title: "Maison Airbnb (Réf. 116588...)",
+        url: "https://www.airbnb.fr/rooms/1165885892364810219?check_in=2026-12-19&check_out=2026-12-20&adults=10",
+        distanceNantes: "50 min en voiture",
+        totalPrice: 550,
         votes: {}
       },
       {
-        id: 8,
+        id: "8",
         source: "Airbnb",
-        title: "Maison Airbnb (179865...)",
-        url: "https://www.airbnb.fr/rooms/1798655902158824118?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=380b2fde-a073-4407-90cf-eafd648dd1c8",
-        distanceNantes: "15 min en voiture",
-        totalPrice: 580,
+        title: "Maison Airbnb (Réf. 179865...)",
+        url: "https://www.airbnb.fr/rooms/1798655902158824118?check_in=2026-12-19&check_out=2026-12-20&adults=10",
+        distanceNantes: "42 min en voiture",
+        totalPrice: 975,
         votes: {}
       },
       {
-        id: 9,
+        id: "9",
         source: "Airbnb",
-        title: "Maison Airbnb (134837...)",
-        url: "https://www.airbnb.fr/rooms/1348371321617676327?check_in=2026-12-19&check_out=2026-12-20&adults=10&s=67&unique_share_id=ebb225f4-b52c-4d24-8e38-59637a21e0e9",
-        distanceNantes: "35 min en voiture",
-        totalPrice: 490,
+        title: "Maison Airbnb (Réf. 134837...)",
+        url: "https://www.airbnb.fr/rooms/1348371321617676327?adults=8&check_in=2026-12-19&check_out=2026-12-20&guests=8",
+        distanceNantes: "48 min en voiture",
+        totalPrice: 371,
+        votes: {}
+      },
+      {
+        id: "10",
+        source: "Airbnb",
+        title: "Maison Airbnb (Réf. 120771...)",
+        url: "https://www.airbnb.fr/rooms/1207716352880537719?adults=8&check_in=2026-12-19&check_out=2026-12-20&guests=8",
+        distanceNantes: "34 min en voiture",
+        totalPrice: 459,
+        votes: {}
+      },
+      {
+        id: "11",
+        source: "Airbnb",
+        title: "Maison Airbnb (Réf. 180936...)",
+        url: "https://www.airbnb.fr/rooms/1809368493677607798?adults=8&check_in=2026-12-19&check_out=2026-12-20&guests=8",
+        distanceNantes: "44 min en voiture",
+        totalPrice: 218,
+        votes: {}
+      },
+      {
+        id: "12",
+        source: "Airbnb",
+        title: "Maison Airbnb (Réf. 118466...)",
+        url: "https://www.airbnb.fr/rooms/1184667681596378708?adults=8&check_in=2026-12-19&check_out=2026-12-20&guests=8",
+        distanceNantes: "49 min en voiture",
+        totalPrice: 303,
         votes: {}
       }
     ];
 
     let houses = JSON.parse(JSON.stringify(INITIAL_HOUSES));
 
-    // Nettoyer le prénom pour en faire une clé Firebase valide (pas de . # $ [ ] /)
+    // Nettoyer le prénom pour en faire une clé Firebase valide
     function toSafeKey(name) {
       return name
         .trim()
@@ -193,12 +309,35 @@
         .replace(/[^a-z0-9_-]/g, "_");
     }
 
-    // Extraire la liste des prénoms votants d'une maison
     function getVoterNames(house) {
       if (!house.votes || typeof house.votes !== 'object') return [];
       return Object.values(house.votes)
         .filter(v => v && v.name)
         .map(v => v.name);
+    }
+
+    // Détecter la plateforme à partir de l'URL
+    function detectSourceFromUrl(url) {
+      const lower = (url || '').toLowerCase();
+      if (lower.includes('airbnb')) return 'Airbnb';
+      if (lower.includes('abritel') || lower.includes('hmwy.onelink') || lower.includes('vrbo')) return 'Abritel';
+      if (lower.includes('booking')) return 'Booking';
+      if (lower.includes('leboncoin')) return 'LeBonCoin';
+      if (lower.includes('gites-de-france')) return 'Gîtes de France';
+      return 'Annonce';
+    }
+
+    // Extraire un titre automatique si le champ titre est vide
+    function generateDefaultTitle(url, source, city) {
+      const airbnbMatch = url.match(/rooms\/(\d+)/);
+      if (city) {
+        return `Maison ${source} — ${city}`;
+      }
+      if (airbnbMatch) {
+        const id = airbnbMatch[1];
+        return `Maison Airbnb (${id.length > 8 ? id.slice(0, 6) + '...' : id})`;
+      }
+      return `Hébergement ${source}`;
     }
 
     // Récupérer le prénom sauvegardé sur cet appareil
@@ -207,7 +346,209 @@
       document.getElementById('voterName').value = savedVoter;
     }
 
-    // LECTURE DEPUIS FIREBASE
+    // --- FORMULAIRE D'AJOUT + CALCUL AUTO DISTANCE & PRIX ---
+    function toggleAddPanel(forceState) {
+      const panel = document.getElementById('addHousePanel');
+      const shouldShow = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+      if (shouldShow) {
+        panel.classList.remove('hidden');
+        document.getElementById('newUrl').focus();
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    function handleUrlInput() {
+      const url = document.getElementById('newUrl').value.trim();
+      const badge = document.getElementById('detectedSourceBadge');
+      if (!url) {
+        badge.classList.add('hidden');
+        return;
+      }
+      const source = detectSourceFromUrl(url);
+      badge.innerText = source;
+      badge.classList.remove('hidden');
+      if (source === 'Airbnb') {
+        badge.className = "absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700";
+      } else if (source === 'Abritel') {
+        badge.className = "absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700";
+      } else {
+        badge.className = "absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700";
+      }
+    }
+
+    function updatePricePreview() {
+      const total = parseFloat(document.getElementById('newTotalPrice').value);
+      const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
+      const el = document.getElementById('pricePerPersonPreview');
+      if (total > 0) {
+        el.innerText = `${Math.round(total / nb)} €`;
+      } else {
+        el.innerText = `- €`;
+      }
+    }
+
+    // Calcul distance voiture depuis Nantes (API Adresse gouv.fr + OSRM)
+    let distanceTimer = null;
+    function debouncedCalcDistance() {
+      clearTimeout(distanceTimer);
+      const city = document.getElementById('newCity').value.trim();
+      const preview = document.getElementById('distancePreview');
+      if (city.length < 2) {
+        preview.innerText = "🚗 Tape une ville pour calculer le temps de trajet depuis Nantes";
+        return;
+      }
+      preview.innerText = "⏳ Calcul du trajet depuis Nantes...";
+      distanceTimer = setTimeout(() => calculateDistanceFromNantes(city), 450);
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDuration(minutes) {
+      const mins = Math.max(5, Math.round(minutes));
+      if (mins < 60) return `${mins} min`;
+      const h = Math.floor(mins / 60);
+      const rem = mins % 60;
+      return rem > 0 ? `${h}h${String(rem).padStart(2, '0')}` : `${h}h00`;
+    }
+
+    async function calculateDistanceFromNantes(cityQuery) {
+      const preview = document.getElementById('distancePreview');
+      const distInput = document.getElementById('newDistance');
+
+      try {
+        // 1. Géocodage rapide & gratuit via API Adresse (gouv.fr) biaisé autour de Nantes
+        const geoRes = await fetch(
+          `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(cityQuery)}&type=municipality&lat=${NANTES_LAT}&lon=${NANTES_LON}&limit=1`
+        );
+        if (!geoRes.ok) throw new Error('Geo error');
+        const geoData = await geoRes.json();
+
+        if (!geoData.features || geoData.features.length === 0) {
+          preview.innerText = "⚠️ Ville non trouvée — tu peux saisir le temps manuellement à droite.";
+          return;
+        }
+
+        const feat = geoData.features[0];
+        const [lon, lat] = feat.geometry.coordinates;
+        const label = feat.properties.label || cityQuery;
+
+        // 2. Calcul d'itinéraire voiture réel via OSRM
+        try {
+          const osrmRes = await fetch(
+            `https://router.project-osrm.org/route/v1/driving/${NANTES_LON},${NANTES_LAT};${lon},${lat}?overview=false`
+          );
+          if (osrmRes.ok) {
+            const osrmData = await osrmRes.json();
+            if (osrmData.routes && osrmData.routes[0]) {
+              const km = Math.round(osrmData.routes[0].distance / 1000);
+              const durationStr = formatDuration(osrmData.routes[0].duration / 60);
+              const formatted = `${durationStr} en voiture (${km} km — ${label})`;
+              distInput.value = formatted;
+              preview.innerText = `✅ Trouvé : ${formatted}`;
+              return;
+            }
+          }
+        } catch (osrmErr) {
+          console.warn("OSRM fallback", osrmErr);
+        }
+
+        // Fallback estimation route si OSRM ne répond pas
+        const kmEst = Math.round(haversineKm(NANTES_LAT, NANTES_LON, lat, lon) * 1.25);
+        const minEst = Math.round((kmEst / 68) * 60);
+        const formatted = `~${formatDuration(minEst)} en voiture (~${kmEst} km — ${label})`;
+        distInput.value = formatted;
+        preview.innerText = `✅ Estimé : ${formatted}`;
+      } catch (err) {
+        console.warn("Erreur calcul distance :", err);
+        preview.innerText = "⚠️ Calcul auto indisponible — saisis le temps manuellement à droite.";
+      }
+    }
+
+    async function handleAddHouse(e) {
+      e.preventDefault();
+      const url = document.getElementById('newUrl').value.trim();
+      const city = document.getElementById('newCity').value.trim();
+      const customTitle = document.getElementById('newTitle').value.trim();
+      const distanceNantes = document.getElementById('newDistance').value.trim() || (city ? `Près de ${city}` : 'À préciser');
+      const totalPrice = parseFloat(document.getElementById('newTotalPrice').value) || 0;
+      const source = detectSourceFromUrl(url);
+      const title = customTitle || generateDefaultTitle(url, source, city);
+      const addedBy = document.getElementById('voterName').value.trim() || 'Un ami';
+
+      const newId = 'custom_' + Date.now();
+      const newHouse = {
+        id: newId,
+        source,
+        title,
+        url,
+        distanceNantes,
+        totalPrice,
+        addedBy,
+        isCustom: true,
+        createdAt: Date.now()
+      };
+
+      const btn = document.getElementById('submitHouseBtn');
+      btn.disabled = true;
+      btn.innerText = "Envoi en cours...";
+      setSyncStatus('Envoi...', 'loading');
+
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/customHouses/${newId}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newHouse)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        // Reset form & close panel
+        document.getElementById('addHouseForm').reset();
+        document.getElementById('detectedSourceBadge').classList.add('hidden');
+        document.getElementById('pricePerPersonPreview').innerText = '- €';
+        document.getElementById('distancePreview').innerText = "🚗 Tape une ville pour calculer le temps de trajet depuis Nantes";
+        toggleAddPanel(false);
+
+        showToast("Nouvelle maison ajoutée pour tout le monde ! 🏡", "✅");
+        await fetchCloudData();
+      } catch (err) {
+        console.error("Erreur ajout maison :", err);
+        setSyncStatus('Erreur synchro', 'err');
+        showToast("Erreur lors de l'ajout (" + err.message + ")", "⚠️");
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "✅ Ajouter pour tout le monde";
+      }
+    }
+
+    async function deleteCustomHouse(houseId) {
+      if (!confirm("Supprimer cette maison ajoutée pour tout le monde ?")) return;
+      setSyncStatus('Suppression...', 'loading');
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/customHouses/${encodeURIComponent(houseId)}.json`, {
+          method: 'DELETE'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        // Nettoyer aussi les votes/meta associés
+        await fetch(`${FIREBASE_DB_URL}/votes/${encodeURIComponent(houseId)}.json`, { method: 'DELETE' });
+        await fetch(`${FIREBASE_DB_URL}/meta/${encodeURIComponent(houseId)}.json`, { method: 'DELETE' });
+        showToast("Maison supprimée", "🗑️");
+        await fetchCloudData();
+      } catch (err) {
+        console.error("Erreur suppression :", err);
+        showToast("Erreur suppression (" + err.message + ")", "⚠️");
+      }
+    }
+
+    // --- LECTURE DEPUIS FIREBASE ---
     async function fetchCloudData(isManual = false) {
       try {
         const res = await fetch(`${FIREBASE_DB_URL}.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -216,15 +557,30 @@
         }
         const data = await res.json();
 
-        houses.forEach(h => {
+        // Reconstruire la liste complète = 9 maisons initiales + maisons ajoutées par les potes
+        const mergedList = JSON.parse(JSON.stringify(INITIAL_HOUSES));
+
+        if (data && data.customHouses && typeof data.customHouses === 'object') {
+          const customArr = Object.values(data.customHouses)
+            .filter(ch => ch && ch.id && ch.url)
+            .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          customArr.forEach(ch => {
+            mergedList.push({
+              ...ch,
+              isCustom: true,
+              votes: {}
+            });
+          });
+        }
+
+        // Injecter votes et métadonnées éditées
+        mergedList.forEach(h => {
           const idKey = String(h.id);
-          // Votes par maison
           if (data && data.votes && data.votes[idKey]) {
             h.votes = data.votes[idKey];
           } else {
             h.votes = {};
           }
-          // Métadonnées éditées (distance / prix)
           if (data && data.meta && data.meta[idKey]) {
             if (data.meta[idKey].distanceNantes !== undefined) {
               h.distanceNantes = data.meta[idKey].distanceNantes;
@@ -235,10 +591,11 @@
           }
         });
 
+        houses = mergedList;
+
         setSyncStatus('En direct', 'ok');
         updateLastSync();
 
-        // Ne pas écraser l'input si l'utilisateur est en train d'écrire dedans
         const active = document.activeElement;
         const isEditingHouseField = active && active.dataset && active.dataset.houseInput === 'true';
         if (!isEditingHouseField) {
@@ -248,7 +605,7 @@
         }
 
         if (isManual) {
-          showToast("Votes à jour !", "✅");
+          showToast("Votes et maisons à jour !", "✅");
         }
       } catch (err) {
         console.error("Erreur Firebase GET :", err);
@@ -259,7 +616,7 @@
       }
     }
 
-    // ÉCRITURE ATOMIQUE D'UN VOTE DANS FIREBASE
+    // --- ÉCRITURE ATOMIQUE D'UN VOTE ---
     async function toggleVote(houseId) {
       const voter = document.getElementById('voterName').value.trim();
       if (!voter) {
@@ -268,15 +625,14 @@
         return;
       }
 
-      const house = houses.find(h => h.id === houseId);
+      const house = houses.find(h => String(h.id) === String(houseId));
       if (!house) return;
       if (!house.votes) house.votes = {};
 
       const key = toSafeKey(voter);
       const alreadyVoted = Boolean(house.votes[key]);
-      const voteUrl = `${FIREBASE_DB_URL}/votes/${houseId}/${encodeURIComponent(key)}.json`;
+      const voteUrl = `${FIREBASE_DB_URL}/votes/${encodeURIComponent(houseId)}/${encodeURIComponent(key)}.json`;
 
-      // Mise à jour optimiste locale
       if (alreadyVoted) {
         delete house.votes[key];
       } else {
@@ -295,9 +651,7 @@
           body: JSON.stringify({ name: voter, at: Date.now() })
         });
 
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
         setSyncStatus('En direct', 'ok');
         updateLastSync();
@@ -306,21 +660,20 @@
         console.error("Erreur Firebase VOTE :", err);
         setSyncStatus('Erreur synchro', 'err');
         showToast("Erreur lors de l'envoi (" + err.message + ")", "⚠️");
-        // Re-synchroniser pour rétablir l'état réel
         fetchCloudData();
       }
     }
 
-    // ÉCRITURE D'UNE MODIF (DISTANCE OU PRIX) DANS FIREBASE
+    // --- ÉCRITURE D'UNE MODIF (DISTANCE OU PRIX) ---
     async function updateHouseField(houseId, field, value) {
-      const house = houses.find(h => h.id === houseId);
+      const house = houses.find(h => String(h.id) === String(houseId));
       if (!house) return;
 
       const parsedValue = field === 'totalPrice' ? (parseFloat(value) || 0) : value;
       house[field] = parsedValue;
       render();
 
-      const metaUrl = `${FIREBASE_DB_URL}/meta/${houseId}.json`;
+      const metaUrl = `${FIREBASE_DB_URL}/meta/${encodeURIComponent(houseId)}.json`;
       setSyncStatus('Envoi...', 'loading');
 
       try {
@@ -388,7 +741,6 @@
       }, 2500);
     }
 
-    // ÉCHAPPER LE HTML POUR ÉVITER TOUT PROBLÈME D'AFFICHAGE
     function escapeHtml(str) {
       return String(str)
         .replace(/&/g, "&amp;")
@@ -397,9 +749,10 @@
         .replace(/"/g, "&quot;");
     }
 
-    // RENDU VISUEL
+    // --- RENDU VISUEL ---
     function render() {
       const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
+      updatePricePreview();
       const currentVoter = document.getElementById('voterName').value.trim();
       const currentKey = currentVoter ? toSafeKey(currentVoter) : '';
       const container = document.getElementById('housesContainer');
@@ -416,6 +769,13 @@
         const pricePerPerson = h.totalPrice ? Math.round(h.totalPrice / nb) : '-';
         const hasVoted = currentKey && h.votes && Boolean(h.votes[currentKey]);
         const isLeading = maxVotes > 0 && voterNames.length === maxVotes;
+        const safeIdArg = escapeHtml(String(h.id));
+
+        const sourceBadgeClass = h.source === 'Airbnb'
+          ? 'bg-rose-100 text-rose-700'
+          : h.source === 'Abritel'
+            ? 'bg-blue-100 text-blue-700'
+            : 'bg-slate-200 text-slate-700';
 
         const card = document.createElement('div');
         card.className = `bg-white p-5 rounded-2xl border transition ${isLeading ? 'border-amber-400 bg-amber-50/20 shadow-md ring-1 ring-amber-300' : 'border-slate-200 shadow-sm'}`;
@@ -425,28 +785,30 @@
             
             <!-- INFOS MAISON & LIEN -->
             <div class="flex-1 space-y-1.5">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${h.source === 'Airbnb' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'}">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${sourceBadgeClass}">
                   ${escapeHtml(h.source)}
                 </span>
                 <h3 class="font-bold text-slate-900 text-base">
-                  Maison #${index + 1}
+                  #${index + 1} — ${escapeHtml(h.title)}
                 </h3>
                 ${isLeading ? '<span class="text-xs bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-md">👑 En tête</span>' : ''}
+                ${h.isCustom ? `<span class="text-[11px] bg-violet-100 text-violet-700 font-semibold px-2 py-0.5 rounded-md">Ajouté par ${escapeHtml(h.addedBy || 'un ami')}</span>` : ''}
               </div>
 
-              <div>
+              <div class="flex items-center gap-3">
                 <a href="${escapeHtml(h.url)}" target="_blank" rel="noopener" class="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1">
                   <span>Voir l'annonce complète</span>
                   <span class="text-xs">↗</span>
                 </a>
+                ${h.isCustom ? `<button onclick="deleteCustomHouse('${safeIdArg}')" class="text-xs text-rose-500 hover:text-rose-700 font-semibold">🗑️ Supprimer</button>` : ''}
               </div>
             </div>
 
             <!-- DISTANCE NANTES -->
             <div class="md:w-56 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">🚗 Distance de Nantes</label>
-              <input type="text" data-house-input="true" value="${escapeHtml(h.distanceNantes)}" onchange="updateHouseField(${h.id}, 'distanceNantes', this.value)" class="w-full text-xs font-semibold bg-white border border-slate-200 rounded px-2 py-1 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500">
+              <input type="text" data-house-input="true" value="${escapeHtml(h.distanceNantes)}" onchange="updateHouseField('${safeIdArg}', 'distanceNantes', this.value)" class="w-full text-xs font-semibold bg-white border border-slate-200 rounded px-2 py-1 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500">
             </div>
 
             <!-- PRIX PAR PERSONNE -->
@@ -457,14 +819,14 @@
               </div>
               <div class="flex items-center justify-center gap-1 text-[11px] text-slate-400 mt-0.5">
                 <span>Total:</span>
-                <input type="number" data-house-input="true" value="${h.totalPrice}" onchange="updateHouseField(${h.id}, 'totalPrice', this.value)" class="w-16 text-center font-bold bg-white border border-slate-200 rounded px-1 py-0.5 text-slate-700">
+                <input type="number" data-house-input="true" value="${h.totalPrice}" onchange="updateHouseField('${safeIdArg}', 'totalPrice', this.value)" class="w-16 text-center font-bold bg-white border border-slate-200 rounded px-1 py-0.5 text-slate-700">
                 <span>€</span>
               </div>
             </div>
 
             <!-- ZONE DE VOTE PAR NOM -->
             <div class="md:w-60 flex flex-col justify-between items-end gap-2 border-t md:border-t-0 md:border-l border-slate-100 pt-3 md:pt-0 md:pl-4">
-              <button onclick="toggleVote(${h.id})" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${hasVoted ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'}">
+              <button onclick="toggleVote('${safeIdArg}')" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${hasVoted ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'}">
                 <span>${hasVoted ? '✅ Tu as voté !' : '🗳️ Je vote pour celle-ci'}</span>
               </button>
 
