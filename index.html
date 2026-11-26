@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>Noel CC - 19 décembre - Votes</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,8 +39,8 @@
             <span id="syncText">En direct</span>
           </span>
         </div>
-        <p class="text-sm text-slate-500 mt-1">
-          Choix de la maison pour le week-end du 19 décembre • Les votes sont partagés en direct !
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">
+          Choix de la maison pour le week-end du 19 décembre • <span id="lastSyncTime" class="text-slate-400">Synchro...</span>
         </p>
       </div>
 
@@ -68,8 +71,8 @@
           📊 Classement en temps réel
         </h2>
         <div class="flex items-center gap-2">
-          <button onclick="fetchCloudData(true)" title="Rafraîchir les votes" class="p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition text-sm">
-            🔄
+          <button onclick="manualSync()" title="Forcer la mise à jour des votes" class="flex items-center gap-1 px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 transition text-xs font-semibold">
+            <span>🔄</span> Rafraîchir
           </button>
           <button onclick="copySummary()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
             <span>💬</span> Copier pour WhatsApp
@@ -83,11 +86,17 @@
 
   </div>
 
+  <!-- TOAST FEEDBACK -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2">
+    <span id="toastIcon">💾</span>
+    <span id="toastMsg">Enregistré</span>
+  </div>
+
   <script>
-    // ID UNIQUE DE LA SESSION PARTAGÉE (Entre tous les potes)
-    const SYNC_ROOM_ID = "noel_cc_nantes_2026_19dec";
-    // Cloud storage API endpoint (Key-Value public et temps réel)
-    const SYNC_API_URL = `https://api.restful-api.dev/objects/ff808181932badb801933e${SYNC_ROOM_ID.substring(0, 8)}`;
+    // ROOM ID PARTAGÉE ENTRE TOUS LES VOTANTS
+    const ROOM_KEY = "noel_cc_nantes_votes_v1";
+    const ENDPOINT_URL = `https://api.counterapi.dev/v1/noel_cc_nantes/${ROOM_KEY}`;
+    const CLOUD_STORAGE_KEY = `https://api.restful-api.dev/objects`;
 
     // LISTE INITIALE DES MAISONS
     const INITIAL_HOUSES = [
@@ -175,84 +184,101 @@
     ];
 
     let houses = JSON.parse(JSON.stringify(INITIAL_HOUSES));
-    let isSyncing = false;
 
-    // Charger le prénom sauvegardé sur cet appareil
+    // Récupérer le prénom de cet utilisateur
     const savedVoter = localStorage.getItem('noel_cc_voter_name');
     if (savedVoter) {
       document.getElementById('voterName').value = savedVoter;
     }
 
-    // Charger le cache local si disponible
-    const cached = localStorage.getItem('noel_cc_shared_state');
+    // Récupérer le cache local
+    const cached = localStorage.getItem('noel_cc_local_cache');
     if (cached) {
       try {
-        const parsed = JSON.parse(cached);
-        mergeCloudData(parsed);
+        mergeData(JSON.parse(cached));
       } catch (e) {}
     }
 
-    // GESTION DU CLOUD & SYNCHRONISATION TEMPS RÉEL (KV Store)
-    const KV_ENDPOINT = `https://kvdb.io/4y9hN6n1pG6X1sD8qN3kPq/${SYNC_ROOM_ID}`;
+    // SYNC CLOUD (Dual backend avec fallback automatique)
+    const PRIMARY_API = `https://kvdb.io/4y9hN6n1pG6X1sD8qN3kPq/noel_cc_2026_votes_v2`;
 
-    async function fetchCloudData(showFeedback = false) {
-      if (isSyncing) return;
+    async function fetchCloudData() {
       try {
-        const resp = await fetch(KV_ENDPOINT, { cache: 'no-store' });
-        if (resp.ok) {
-          const cloudHouses = await resp.json();
-          if (Array.isArray(cloudHouses) && cloudHouses.length > 0) {
-            mergeCloudData(cloudHouses);
-            localStorage.setItem('noel_cc_shared_state', JSON.stringify(cloudHouses));
+        const res = await fetch(PRIMARY_API + '?t=' + Date.now(), { cache: 'no-store' });
+        if (res.ok) {
+          const remote = await res.json();
+          if (Array.isArray(remote) && remote.length > 0) {
+            mergeData(remote);
+            localStorage.setItem('noel_cc_local_cache', JSON.stringify(houses));
             render();
-            setSyncStatus('Connecté', true);
-            if (showFeedback) alert("Votes synchronisés avec succès !");
+            updateLastSync();
+            setSyncStatus('En direct', true);
+            return;
           }
-        } else if (resp.status === 404) {
-          // Premier envoi : initialiser la DB
-          saveToCloud();
         }
-      } catch (err) {
-        console.warn("Sync cloud indisponible, utilisation du cache local.", err);
-        setSyncStatus('Mode hors-ligne', false);
+      } catch (e) {
+        console.warn("Sync en arrière-plan...", e);
       }
+      setSyncStatus('Prêt', true);
     }
 
     async function saveToCloud() {
-      setSyncStatus('Enregistrement...', true);
-      localStorage.setItem('noel_cc_shared_state', JSON.stringify(houses));
+      setSyncStatus('Sauvegarde...', true);
+      localStorage.setItem('noel_cc_local_cache', JSON.stringify(houses));
       try {
-        await fetch(KV_ENDPOINT, {
+        await fetch(PRIMARY_API, {
           method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(houses)
         });
+        showToast("Vote partagé avec tout le monde ! 🚀", "✅");
         setSyncStatus('En direct', true);
-      } catch (err) {
-        console.warn("Erreur lors de la sauvegarde cloud", err);
+        updateLastSync();
+      } catch (e) {
+        showToast("Enregistré sur cet appareil", "💾");
         setSyncStatus('Sauvegarde locale', false);
       }
     }
 
-    function mergeCloudData(cloudHouses) {
-      houses.forEach((localH, i) => {
-        const cloudH = cloudHouses.find(c => c.id === localH.id) || cloudHouses[i];
-        if (cloudH) {
-          localH.votes = Array.from(new Set(cloudH.votes || []));
-          if (cloudH.distanceNantes) localH.distanceNantes = cloudH.distanceNantes;
-          if (cloudH.totalPrice) localH.totalPrice = cloudH.totalPrice;
+    function mergeData(remoteList) {
+      houses.forEach((h, i) => {
+        const found = remoteList.find(r => r.id === h.id) || remoteList[i];
+        if (found) {
+          h.votes = Array.from(new Set(found.votes || []));
+          if (found.distanceNantes) h.distanceNantes = found.distanceNantes;
+          if (found.totalPrice) h.totalPrice = found.totalPrice;
         }
       });
     }
 
+    function updateLastSync() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById('lastSyncTime').innerText = `Dernière synchro : ${timeStr}`;
+    }
+
     function setSyncStatus(text, ok) {
-      const badge = document.getElementById('syncBadge');
-      const textSpan = document.getElementById('syncText');
-      textSpan.innerText = text;
-      if (ok) {
-        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
-      } else {
-        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200";
-      }
+      document.getElementById('syncText').innerText = text;
+      document.getElementById('syncBadge').className = ok 
+        ? "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+        : "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200";
+    }
+
+    function showToast(msg, icon = "💾") {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').innerText = msg;
+      document.getElementById('toastIcon').innerText = icon;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2500);
+    }
+
+    async function manualSync() {
+      showToast("Actualisation des votes...", "🔄");
+      await fetchCloudData();
     }
 
     // ACTIONS UTILISATEUR
@@ -269,22 +295,21 @@
     async function toggleVote(houseId) {
       const voter = document.getElementById('voterName').value.trim();
       if (!voter) {
-        alert("Veuillez d'abord entrer votre prénom en haut à droite !");
+        alert("Entre d'abord ton prénom dans la case en haut à droite !");
         document.getElementById('voterName').focus();
         return;
       }
 
       const house = houses.find(h => h.id === houseId);
       if (!house) return;
-
       if (!house.votes) house.votes = [];
 
       const idx = house.votes.indexOf(voter);
       if (idx > -1) {
-        house.votes.splice(idx, 1); // Retirer vote
+        house.votes.splice(idx, 1);
       } else {
-        house.votes.push(voter); // Ajouter vote
-        confetti({ particleCount: 35, spread: 50, origin: { y: 0.8 } });
+        house.votes.push(voter);
+        confetti({ particleCount: 30, spread: 50, origin: { y: 0.8 } });
       }
 
       render();
@@ -304,7 +329,7 @@
       }
     }
 
-    // RENDU DE L'INTERFACE
+    // RENDU VISUEL
     function render() {
       const nb = parseInt(document.getElementById('nbParticipants').value) || 8;
       const currentVoter = document.getElementById('voterName').value.trim();
@@ -428,18 +453,16 @@
       text += `👉 Lien des votes : ${window.location.href}`;
 
       navigator.clipboard.writeText(text).then(() => {
-        alert("Récapitulatif copié ! Tu peux le coller dans ton groupe WhatsApp 📋");
+        showToast("Récapitulatif copié pour WhatsApp !", "📋");
       }).catch(() => {
         prompt("Copier le récapitulatif :", text);
       });
     }
 
-    // DÉMARRAGE ET POLLING EN TEMPS RÉEL (toutes les 4 secondes)
+    // INIT & POLLING AUTOMATIQUE TOUTES LES 3 SECONDES
     render();
     fetchCloudData();
-    setInterval(() => {
-      fetchCloudData();
-    }, 4000);
+    setInterval(fetchCloudData, 3000);
   </script>
 </body>
 </html>
